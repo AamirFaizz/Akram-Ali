@@ -1,0 +1,283 @@
+
+<!DOCTYPE html>
+<html lang="hi">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>tuch</title>
+    <style>
+        :root {
+            --bg1: #3b0a1e;
+            --bg2: #12030a;
+            --rose: #ff5f8a;
+            --cream: #ffe9ef;
+            --gold: #ffd9a0;
+            box-sizing: border-box;
+            padding-top: env(safe-area-inset-top, 0px);
+            padding-bottom: env(safe-area-inset-bottom, 0px)
+        }
+
+        html,
+        body {
+            height: 100%;
+            margin: 0;
+            background: var(--bg2);
+            color-scheme: dark
+        }
+
+        body {
+            background: radial-gradient(ellipse at 50% 35%, var(--bg1), var(--bg2) 75%);
+            overflow: hidden;
+            font-family: Georgia, "Times New Roman", serif;
+            color: var(--cream)
+        }
+
+        canvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%
+        }
+
+        .msg {
+            position: fixed;
+            left: 0;
+            right: 0;
+            bottom: calc(6% + env(safe-area-inset-bottom, 0px));
+            text-align: center;
+            padding: 0 16px
+        }
+
+        .msg h1 {
+            margin: 0;
+            min-height: 1.3em;
+            font-weight: 400;
+            font-size: clamp(20px, 5vw, 34px);
+            letter-spacing: .12em
+        }
+
+        .msg h2 {
+            margin: .1em 0 .2em;
+            min-height: 1.15em;
+            font-family: "Snell Roundhand", "Brush Script MT", "Segoe Script", cursive;
+            font-weight: 400;
+            font-size: clamp(44px, 13vw, 92px);
+            line-height: 1.1;
+            color: var(--rose);
+            text-shadow: 0 0 24px rgba(255, 95, 138, .55)
+        }
+
+        .msg p {
+            margin: 0 auto;
+            min-height: 3em;
+            max-width: 34ch;
+            font-size: clamp(14px, 3.6vw, 18px);
+            color: var(--gold);
+            line-height: 1.5
+        }
+
+        .cur::after {
+            content: "|";
+            margin-left: 2px;
+            color: var(--gold);
+            animation: blink .7s steps(1) infinite
+        }
+
+        @keyframes blink {
+            50% {
+                opacity: 0
+            }
+        }
+
+        .msg .date {
+            margin: .3em 0 .1em;
+            min-height: 1.4em;
+            font-size: clamp(13px, 3.4vw, 16px);
+            letter-spacing: .15em;
+            color: var(--cream);
+            opacity: .8
+        }
+
+        .hint {
+            position: fixed;
+            top: calc(10px + env(safe-area-inset-top, 0px));
+            right: 14px;
+            font: 12px sans-serif;
+            opacity: .5
+        }
+
+        .go {
+            position: fixed;
+            inset: 0;
+            z-index: 5;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 24px;
+            background: rgba(18, 3, 10, .94);
+            color: var(--cream);
+            font-size: clamp(18px, 5vw, 26px);
+            cursor: pointer
+        }
+
+        .go span {
+            display: block;
+            font-size: 64px;
+            margin-bottom: 12px
+        }
+    </style>
+</head>
+
+<body>
+    <canvas id="c"></canvas>
+    <div class="hint">tap karke dobara dekho</div>
+    <div class="go" id="go">
+        <div><span>🎈</span>Surprise dekhne ke liye tap karo</div>
+    </div>
+    <div class="msg">
+        <h1 id="t1"></h1>
+        <div class="date" id="t4"></div>
+        <h2 id="t2"></h2>
+        <p id="t3"></p>
+    </div>
+    <script>
+        const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+        const T = [document.getElementById('t1'), document.getElementById('t4'), document.getElementById('t2'), document.getElementById('t3')];
+        const TEXTS = ['Happy Birthday', '4 Dec 2026', 'Taniya Ali', 'Allah tumhe kamyab kare, tum hamesha khush raho. 🌹'];
+        const SPEED = [85, 90, 130, 50];
+        let W, H, dpr, roses = [], petals = [], parts = [], start = 0, last = 0, popped = false, typing = false, run = 0, whooshed = false;
+        const reds = ['#e11d48', '#be123c', '#f43f5e', '#c9184a', '#ff4d6d', '#a4133c'];
+        const ARROW_START = 900, HIT = 1800, HEART_START = HIT + 150;
+
+        function heart(t) { return { x: 16 * Math.pow(Math.sin(t), 3), y: -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) } }
+        function build() {
+            roses = [];
+            [[1, 72, 1], [.74, 50, .9], [.48, 30, .8], [.24, 12, .7]].forEach(([s, n, sz], ri) => {
+                for (let i = 0; i < n; i++) {
+                    const p = heart(i / n * Math.PI * 2 + ri * .2);
+                    roses.push({ hx: p.x * s, hy: p.y * s + 1, size: sz, col: reds[(Math.random() * reds.length) | 0], rot: Math.random() * 6.28, delay: 0 });
+                }
+            });
+            roses.sort((a, b) => (a.hy * .3 + Math.random() * 4) - (b.hy * .3 + Math.random() * 4));
+            roses.forEach((r, i) => r.delay = i * 26);
+            petals = []; for (let i = 0; i < 40; i++)petals.push(newPetal(true));
+        }
+        function newPetal(init) { return { x: Math.random() * W, y: init ? Math.random() * H : -20, s: 5 + Math.random() * 7, v: .4 + Math.random() * .9, dx: (Math.random() - .5) * .6, r: Math.random() * 6.28, vr: (Math.random() - .5) * .04, c: reds[(Math.random() * reds.length) | 0] } }
+        function resize() { dpr = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0) }
+
+        function drawRose(x, y, r, col, rot) {
+            ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+            ctx.shadowColor = 'rgba(255,60,110,.5)'; ctx.shadowBlur = r * .8;
+            ctx.fillStyle = col; ctx.beginPath(); ctx.arc(0, 0, r, 0, 6.283); ctx.fill(); ctx.shadowBlur = 0;
+            ctx.strokeStyle = 'rgba(255,220,230,.55)'; ctx.lineWidth = Math.max(1, r * .09); ctx.lineCap = 'round';
+            for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(i * r * .04, 0, r * (.85 - i * .26), i * 1.3 + .4, i * 1.3 + 4.3); ctx.stroke() }
+            ctx.fillStyle = 'rgba(60,0,20,.55)'; ctx.beginPath(); ctx.arc(0, 0, r * .12, 0, 6.283); ctx.fill();
+            ctx.restore();
+        }
+        function drawPetal(p) { ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.globalAlpha = .75; ctx.fillStyle = p.c; ctx.beginPath(); ctx.ellipse(0, 0, p.s, p.s * .55, 0, 0, 6.283); ctx.fill(); ctx.restore() }
+
+        function drawBalloon(x, y, R, s, el) {
+            ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+            ctx.strokeStyle = 'rgba(255,233,239,.6)'; ctx.lineWidth = 1.5; ctx.beginPath();
+            ctx.moveTo(0, R + 8); ctx.quadraticCurveTo(Math.sin(el / 300) * 12, R * 1.9, Math.sin(el / 400) * 6, R * 2.7); ctx.stroke();
+            const g = ctx.createRadialGradient(-R * .3, -R * .35, R * .1, 0, 0, R * 1.1);
+            g.addColorStop(0, '#ff9bb5'); g.addColorStop(.5, '#e11d48'); g.addColorStop(1, '#8f1034');
+            ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(0, 0, R * .82, R, 0, 0, 6.283); ctx.fill();
+            ctx.fillStyle = '#b3153f'; ctx.beginPath(); ctx.moveTo(0, R - 2); ctx.lineTo(-8, R + 10); ctx.lineTo(8, R + 10); ctx.closePath(); ctx.fill();
+            ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.beginPath(); ctx.ellipse(-R * .35, -R * .45, R * .12, R * .24, .5, 0, 6.283); ctx.fill();
+            ctx.restore();
+        }
+        function drawArrow(x, y, a, L, alpha) {
+            ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.globalAlpha = alpha;
+            ctx.strokeStyle = '#f5deb3'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+            ctx.beginPath(); ctx.moveTo(-L, 0); ctx.lineTo(0, 0); ctx.stroke();
+            ctx.fillStyle = '#ffd9a0'; ctx.beginPath(); ctx.moveTo(8, 0); ctx.lineTo(-10, -7); ctx.lineTo(-10, 7); ctx.closePath(); ctx.fill();
+            ctx.strokeStyle = '#ff5f8a'; ctx.lineWidth = 2.5;
+            for (let i = 0; i < 3; i++) { const fx = -L + i * 7; ctx.beginPath(); ctx.moveTo(fx, 0); ctx.lineTo(fx - 8, -8); ctx.moveTo(fx, 0); ctx.lineTo(fx - 8, 8); ctx.stroke() }
+            ctx.restore();
+        }
+        function pop(x, y) {
+            const cols = ['#ff5f8a', '#e11d48', '#ffd9a0', '#fff', '#f43f5e'];
+            for (let i = 0; i < 80; i++) {
+                const a = Math.random() * 6.283, v = 150 + Math.random() * 450;
+                parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, s: 3 + Math.random() * 6, c: cols[(Math.random() * cols.length) | 0], r: Math.random() * 6, life: 1.3 })
+            }
+        }
+        let AC = null;
+        function audio() { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume() } catch (e) { } }
+        function noiseBuf(d) { const b = AC.createBuffer(1, Math.floor(AC.sampleRate * d), AC.sampleRate), a = b.getChannelData(0); for (let i = 0; i < a.length; i++)a[i] = Math.random() * 2 - 1; return b }
+        function whoosh() { if (!AC) return; try { const t = AC.currentTime, s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(); s.buffer = noiseBuf(.9); f.type = 'bandpass'; f.Q.value = 2; f.frequency.setValueAtTime(500, t); f.frequency.exponentialRampToValueAtTime(3000, t + .9); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.25, t + .7); g.gain.exponentialRampToValueAtTime(.0001, t + .9); s.connect(f); f.connect(g); g.connect(AC.destination); s.start(t) } catch (e) { } }
+        function popSound() { if (!AC) return; try { const t = AC.currentTime, s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(), o = AC.createOscillator(), og = AC.createGain(); s.buffer = noiseBuf(.25); f.type = 'highpass'; f.frequency.value = 800; g.gain.setValueAtTime(.7, t); g.gain.exponentialRampToValueAtTime(.0001, t + .2); s.connect(f); f.connect(g); g.connect(AC.destination); s.start(t); o.type = 'sine'; o.frequency.setValueAtTime(180, t); o.frequency.exponentialRampToValueAtTime(50, t + .18); og.gain.setValueAtTime(.8, t); og.gain.exponentialRampToValueAtTime(.0001, t + .22); o.connect(og); og.connect(AC.destination); o.start(t); o.stop(t + .25) } catch (e) { } }
+        const sleep = ms => new Promise(r => setTimeout(r, ms));
+        async function typeAll() {
+            const id = ++run;
+            for (let i = 0; i < 4; i++) {
+                T[i].classList.add('cur');
+                for (const ch of Array.from(TEXTS[i])) {
+                    if (id !== run) return;
+                    T[i].textContent += ch; await sleep(SPEED[i]);
+                }
+                T[i].classList.remove('cur'); await sleep(250);
+            }
+        }
+
+        function frame(now) {
+            if (!start) { start = now; last = now }
+            const el = now - start, dt = Math.min(.05, (now - last) / 1000); last = now;
+            ctx.clearRect(0, 0, W, H);
+            const sc = Math.min(W * .88 / 34, H * .52 / 30), cx = W / 2, cy = H * .38, bR = Math.min(W * .2, H * .13);
+            petals.forEach((p, i) => { p.y += p.v; p.x += p.dx + Math.sin(p.y / 40) * .4; p.r += p.vr; if (p.y > H + 20) petals[i] = newPetal(false); drawPetal(p) });
+
+            // arrow path
+            const S = { x: -40, y: H * .9 }, ang = Math.atan2(cy - S.y, cx - S.x), L = bR * 2;
+            const end = { x: cx - Math.cos(ang) * bR * .35, y: cy - Math.sin(ang) * bR * .35 };
+
+            if (el < HIT) {
+                const s = Math.min(1, el / 500), bs = s < 1 ? 1 - Math.pow(1 - s, 3) : 1;
+                drawBalloon(cx + Math.sin(el / 400) * 4, cy + Math.sin(el / 500) * 6, bR, bs, el);
+                if (el > ARROW_START) {
+                    if (!whooshed) { whooshed = true; whoosh() }
+                    const p = (el - ARROW_START) / (HIT - ARROW_START), e = p * p * .6 + p * .4;
+                    drawArrow(S.x + (end.x - S.x) * e, S.y + (end.y - S.y) * e, ang, L, 1);
+                }
+            } else {
+                if (!popped) { popped = true; pop(cx, cy); popSound() }
+                const q = (el - HIT) / 1000;
+                // arrow falls after popping
+                if (q < 1.4) { const fx = end.x + q * 60, fy = end.y + q * q * 500; drawArrow(fx, fy, ang + q * 1.2, L, Math.max(0, 1 - q / 1.4)) }
+                // pop ring
+                const rp = Math.min(1, (el - HIT) / 350);
+                if (rp < 1) { ctx.strokeStyle = 'rgba(255,150,180,' + (1 - rp) + ')'; ctx.lineWidth = 6 * (1 - rp) + 1; ctx.beginPath(); ctx.arc(cx, cy, bR * (.8 + rp * 1.6), 0, 6.283); ctx.stroke() }
+            }
+            // confetti shards
+            parts = parts.filter(p => p.life > 0);
+            parts.forEach(p => {
+                p.vy += 600 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= .99; p.r += dt * 8; p.life -= dt;
+                ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.globalAlpha = Math.max(0, Math.min(1, p.life)); ctx.fillStyle = p.c; ctx.fillRect(-p.s / 2, -p.s / 3, p.s, p.s * .66); ctx.restore()
+            });
+
+            // heart of roses, flying out of the popped balloon
+            const hs = el - HEART_START;
+            if (hs > 0) {
+                const beat = 1 + (hs > roses.length * 26 + 500 ? .035 * Math.sin(el / 260) : 0);
+                roses.forEach(r => {
+                    let t = (hs - r.delay) / 600; if (t <= 0) return; t = Math.min(t, 1);
+                    const e = 1 - Math.pow(1 - t, 3), over = t < 1 ? 1 + .25 * Math.sin(t * Math.PI) : 1;
+                    const x = cx + r.hx * sc * beat * e, y = cy + r.hy * sc * beat * e;
+                    drawRose(x, y, sc * 1.05 * r.size * e * over, r.col, r.rot + (1 - e) * 3);
+                });
+                if (!typing && hs > roses.length * 26 * .6) { typing = true; typeAll() }
+            }
+            requestAnimationFrame(frame);
+        }
+        function restart() { run++; start = 0; popped = false; whooshed = false; typing = false; parts = []; T.forEach(t => { t.textContent = ''; t.classList.remove('cur') }); build() }
+        addEventListener('resize', () => { resize(); build() });
+        let began = false; document.addEventListener('click', () => { if (began) { audio(); restart() } });
+        resize(); build();
+        document.getElementById('go').addEventListener('click', e => { e.stopPropagation(); audio(); began = true; e.currentTarget.remove(); start = 0; requestAnimationFrame(frame) });
+    </script>
+</body>
+
+</html>
